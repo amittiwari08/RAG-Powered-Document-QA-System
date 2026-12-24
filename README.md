@@ -36,17 +36,25 @@ Open **Sources** under an answer to read the passages behind it. This one came f
 
 <img src="docs/images/sources.png" width="100%" alt="An answer with its sources open, showing the cited passage and the file it came from">
 
-## Features
+## ✨ Features
 
-- **Many formats:** PDF, DOCX, ODT, PPTX, XLSX, CSV, HTML, Markdown, text, code files and images
-- **OCR:** scanned PDFs and photos of documents are read on your machine
-- **Hybrid search:** meaning (embeddings with FAISS) and exact words (BM25) are searched together
-- **Reranking:** a cross-encoder puts the best passages first
-- **Cited answers:** answers carry `[1]`-style citations, and the full passages are shown below them
-- **Follow-up questions:** "And in 2024?" is turned into a full question before the search
-- **Summaries and filters:** summarize one document, or search only the ones you pick
-- **Your choice of model:** Groq, any OpenAI-compatible server (Ollama, OpenAI and others), or a local GGUF model
-- **Private sessions:** documents stay in memory for one browser session, and other visitors can't see them
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/images/icons/formats.svg" width="44" alt=""><br><b>Many kinds of files</b><br>PDF, DOCX, ODT, PPTX, XLSX, CSV, HTML, Markdown, text, code and images.</td>
+    <td width="33%" valign="top"><img src="docs/images/icons/ocr.svg" width="44" alt=""><br><b>Reads scans</b><br>OCR turns scanned PDFs and photos of documents into text, on the machine running the app.</td>
+    <td width="33%" valign="top"><img src="docs/images/icons/search.svg" width="44" alt=""><br><b>Hybrid search</b><br>Looks for the same meaning and for the same words, so names and codes aren't missed.</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/icons/rerank.svg" width="44" alt=""><br><b>Reranking</b><br>A second model reads the question next to each passage and puts the best ones first.</td>
+    <td valign="top"><img src="docs/images/icons/citations.svg" width="44" alt=""><br><b>Cited answers</b><br>Numbers like <code>[1]</code> point to the source, with its page, slide or row where the file has one.</td>
+    <td valign="top"><img src="docs/images/icons/followups.svg" width="44" alt=""><br><b>Follow-up questions</b><br>"And who must sign?" becomes a full question before the search runs.</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/icons/summaries.svg" width="44" alt=""><br><b>Summaries and filters</b><br>Summarize one document, or search only the ones you pick.</td>
+    <td valign="top"><img src="docs/images/icons/models.svg" width="44" alt=""><br><b>Your choice of model</b><br>Groq, Ollama, any OpenAI-compatible server, or a model on your own machine.</td>
+    <td valign="top"><img src="docs/images/icons/private.svg" width="44" alt=""><br><b>Separate sessions</b><br>Documents stay in memory for one browser session. Other visitors can't see them.</td>
+  </tr>
+</table>
 
 ## How it works
 
