@@ -56,26 +56,41 @@ Open **Sources** under an answer to read the passages behind it. This one came f
   </tr>
 </table>
 
-## How it works
+## 🧠 How it works
 
-```
-Files ─▶ Loader / OCR ─▶ Splitter ─▶ Embeddings ─▶ FAISS + BM25 index
-                                                          │
-Question ─▶ Rewrite follow-ups ─▶ Hybrid search ──────────┘
-                                       │
-                                       ▼
-                                   Reranker ─▶ Language model ─▶ Answer with citations
-```
+<img src="docs/images/how-it-works.svg" width="100%" alt="Adding a file: read, split, embed, index. Asking a question: rewrite, search twice, merge, rerank, write an answer with citations.">
 
-| Stage | Tool |
+**When you add a file**
+
+1. **Read.** Each file type has its own reader. It keeps the page, slide, sheet or row that the text came from, because the citations need it later. A PDF page with almost no text is treated as a scan and goes through OCR.
+2. **Split.** Long text is cut into passages of up to 1,000 characters. Neighbouring passages can overlap by up to 150 characters, so an idea that crosses a cut isn't lost.
+3. **Embed.** A small model turns each passage into a list of numbers that stands for its meaning. Passages about similar things get similar numbers.
+4. **Index.** The numbers go into a FAISS index and the words go into a BM25 index. Both live in memory.
+
+**When you ask a question**
+
+1. **Rewrite.** If there is an earlier conversation, the model turns your message into a question that makes sense on its own.
+2. **Search twice.** FAISS finds passages with a similar *meaning*: "money back" can find "refund". BM25 finds passages with the same *words*, which works better for names, codes and numbers.
+3. **Merge.** Reciprocal rank fusion joins the two lists. A passage that ranks well in both moves up, and the best 20 stay.
+4. **Rerank.** A cross-encoder compares the question with each of those passages directly. This is slower but more accurate, so it only runs on the short list. The top 5 go on.
+5. **Write.** The language model gets those passages with numbers on them. It is told to cite each claim, and to say so when the documents don't have the answer.
+
+<details>
+<summary><b>Tools behind each step</b></summary>
+<br>
+
+| Step | Tool |
 |---|---|
-| Splitting | LangChain text splitters |
-| Embeddings | `BAAI/bge-small-en-v1.5` through FastEmbed (ONNX, no PyTorch) |
-| Search | FAISS and BM25, merged with reciprocal rank fusion |
-| Reranker | `Xenova/ms-marco-MiniLM-L-6-v2` |
+| Read | pypdfium2, python-docx, odfpy, python-pptx, openpyxl |
 | OCR | RapidOCR |
-| Language model | `gpt-oss-20b` on Groq by default, or a local or OpenAI-compatible model |
-| UI | Streamlit |
+| Split | LangChain text splitters |
+| Embed | `BAAI/bge-small-en-v1.5` through FastEmbed (ONNX, no PyTorch) |
+| Search | FAISS and BM25, merged with reciprocal rank fusion |
+| Rerank | `Xenova/ms-marco-MiniLM-L-6-v2` |
+| Write | `gpt-oss-20b` on Groq by default, or a local or OpenAI-compatible model |
+| Screen | Streamlit |
+
+</details>
 
 ## Run it
 
