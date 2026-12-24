@@ -1,0 +1,5 @@
+# Extra packages for running the language model on your own machine.
+# Installing llama-cpp-python compiles C++ code, so you need a compiler and cmake.
+-r requirements.txt
+llama-cpp-python>=0.3.38,<0.4
+huggingface-hub>=1.0
