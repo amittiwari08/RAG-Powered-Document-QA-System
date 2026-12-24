@@ -1,0 +1,81 @@
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from app.generation import llm_chain
+from tests.conftest import FakeLLM
+
+
+@pytest.fixture
+def start(fake_models, monkeypatch):
+    def _start(*replies):
+        llm = FakeLLM(*replies)
+        monkeypatch.setattr(llm_chain, "available_models", lambda key="": {"fake": llm})
+        app = AppTest.from_file("../streamlit_app.py", default_timeout=30).run()
+        assert not app.exception
+        return app, llm
+
+    return _start
+
+
+def upload(app, *files):
+    app.file_uploader[0].set_value([(name, data, "text/plain") for name, data in files])
+    submit = next(b for b in app.button if b.label == "Add to library")
+    submit.click().run()
+    assert not app.exception
+
+
+def click(app, label):
+    next(b for b in app.button if b.label == label).click().run()
+    assert not app.exception
+
+
+def test_upload_ask_follow_up_and_remove(start):
+    app, llm = start("It costs $5 to $10 [1].", "refund time", "Ten days [1].")
+    assert app.chat_input[0].disabled
+    upload(app, ("fees.txt", b"The fee is $5 to $10. Refunds take ten days."))
+
+    app.chat_input[0].set_value("What is the fee?").run()
+    assert not app.exception
+    assert "\\$5 to \\$10" in app.chat_message[1].markdown[0].value
+    assert app.session_state.messages[1]["content"].startswith("It costs $5")
+
+    app.chat_input[0].set_value("And refunds?").run()
+    assert len(app.chat_message) == 4
+    assert "Searched for: refund time" in app.chat_message[3].caption[0].value
+
+    click(app, "Remove")
+    assert app.session_state.library == {}
+    assert len(app.session_state["index"]) == 0
+
+
+def test_duplicate_and_bad_files_are_reported(start):
+    app, _ = start()
+    upload(app, ("a.txt", b"hello there"), ("copy.txt", b"hello there"), ("b.txt", b""))
+    assert len(app.session_state.library) == 1
+    assert "already in your library" in app.info[0].value
+    assert "empty" in app.warning[0].value
+
+
+def test_summary(start):
+    app, llm = start("A short note.")
+    upload(app, ("a.txt", b"hello there"))
+    click(app, "Summarize")
+    assert app.session_state.messages[1]["content"].startswith("A short note.")
+    assert "hello there" in llm.calls[0][-1]["content"]
+
+
+def test_model_failure_is_shown_and_not_saved(start):
+    app, _ = start(RuntimeError("secret detail"))
+    upload(app, ("a.txt", b"hello there"))
+    app.chat_input[0].set_value("Hi?").run()
+    assert "failed to answer" in app.error[0].value
+    assert "secret" not in app.error[0].value
+    assert app.session_state.messages == []
+
+
+def test_sessions_do_not_share_documents(start):
+    first, _ = start()
+    upload(first, ("private.txt", b"my salary"))
+    second, _ = start()
+    assert second.session_state.library == {}
+    assert len(second.session_state["index"]) == 0
