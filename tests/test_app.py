@@ -39,6 +39,8 @@ def test_upload_ask_follow_up_and_remove(start):
     assert "\\$5 to \\$10" in app.chat_message[1].markdown[0].value
     assert app.session_state.messages[1]["content"].startswith("It costs $5")
 
+    assert ":yellow-background[**1**]" in app.chat_message[1].markdown[0].value
+
     app.chat_input[0].set_value("And refunds?").run()
     assert len(app.chat_message) == 4
     assert "Searched for: refund time" in app.chat_message[3].caption[0].value
@@ -79,3 +81,12 @@ def test_sessions_do_not_share_documents(start):
     second, _ = start()
     assert second.session_state.library == {}
     assert len(second.session_state["index"]) == 0
+
+
+def test_only_real_citations_are_highlighted(start):
+    app, _ = start("Ten days [1], not [7]. Use `row[1]` or [1](https://example.com).")
+    upload(app, ("fees.txt", b"Refunds take ten days."))
+    app.chat_input[0].set_value("When?").run()
+    shown = app.chat_message[1].markdown[0].value
+    assert shown.count(":yellow-background[") == 1
+    assert "[7]" in shown and "`row[1]`" in shown and "[1](https://example.com)" in shown

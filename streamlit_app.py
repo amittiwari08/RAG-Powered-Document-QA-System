@@ -44,6 +44,20 @@ def money_safe(text: str) -> str:
     return text.replace("$", "\\$")
 
 
+def mark_citations(text: str, count: int) -> str:
+    """Highlight citations such as [1] or [2, 3], but leave code and links alone."""
+
+    def highlight(match: re.Match) -> str:
+        numbers = [int(n) for n in match[1].split(",")]
+        if not all(1 <= n <= count for n in numbers):
+            return match[0]
+        return " ".join(f":yellow-background[**{n}**]" for n in numbers)
+
+    parts = re.split(r"(```.*?```|`[^`\n]*`)", text, flags=re.DOTALL)
+    parts[::2] = [re.sub(r"\[(\d+(?:\s*,\s*\d+)*)\](?!\()", highlight, part) for part in parts[::2]]
+    return "".join(parts)
+
+
 def add_files(files) -> None:
     with st.status("Reading your documents...", expanded=True) as status:
         for file in files:
@@ -98,7 +112,7 @@ def show_sources(message: dict) -> None:
 
 def show_message(message: dict) -> None:
     with st.chat_message(message["role"]):
-        st.markdown(money_safe(message["content"]))
+        st.markdown(mark_citations(money_safe(message["content"]), len(message.get("sources", []))))
         if message.get("note"):
             st.caption(message["note"])
         show_sources(message)
