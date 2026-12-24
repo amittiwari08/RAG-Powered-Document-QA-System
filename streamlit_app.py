@@ -96,18 +96,24 @@ def add_files(files) -> None:
 
 
 def show_sources(message: dict) -> None:
+    """One button per cited passage. The passages that weren't cited share the last one."""
     passages = message.get("sources")
     if not passages:
         return
     cited = llm_chain.cited_numbers(message["content"], len(passages))
-    title = f"Sources ({len(cited)} cited)" if cited else "Passages searched (none cited)"
-    with st.expander(title, icon=":material/format_quote:"):
-        rest = [n for n in range(1, len(passages) + 1) if n not in cited]
-        for n in cited + rest:
+    rest = [n for n in range(1, len(passages) + 1) if n not in cited]
+    with st.container(horizontal=True, gap="small"):
+        for n in cited:
             passage = passages[n - 1]
-            note = "" if n in cited else " · not cited"
-            st.markdown(f"**\\[{n}\\] {escape(llm_chain.label(passage))}**{note}")
-            st.text(passage.page_content)
+            title = escape(llm_chain.label(passage))
+            with st.popover(f":yellow-background[**{n}**] {title}"):
+                st.markdown(f"**{title}**")
+                st.text(passage.page_content)
+        if rest:
+            with st.popover(f"{len(rest)} not cited" if cited else "Passages searched"):
+                for n in rest:
+                    st.markdown(f"**{n}. {escape(llm_chain.label(passages[n - 1]))}**")
+                    st.text(passages[n - 1].page_content)
 
 
 def show_message(message: dict) -> None:
