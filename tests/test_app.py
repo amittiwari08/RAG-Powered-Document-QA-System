@@ -108,3 +108,11 @@ def test_key_box_moves_to_the_sidebar_and_keeps_the_key(fake_models, monkeypatch
     app.text_input[0].set_value("gsk_test").run()
     assert not app.exception
     assert app.sidebar.text_input[0].value == "gsk_test"
+
+
+def test_starter_question_is_asked(start):
+    app, llm = start("Ten days [1].")
+    upload(app, ("fees.txt", b"Refunds take ten days."))
+    click(app, "What are the main points?")
+    assert app.session_state.messages[0]["content"] == "What are the main points?"
+    assert "What are the main points?" not in [b.label for b in app.button]

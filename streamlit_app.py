@@ -31,6 +31,11 @@ SCENE = """
 </div>
 """
 AVATARS = {"user": None, "assistant": ":material/ink_highlighter:"}
+STARTERS = [
+    "What are the main points?",
+    "Which dates and deadlines are mentioned?",
+    "Which amounts of money are mentioned?",
+]
 
 state = st.session_state
 state.setdefault("index", HybridIndex())
@@ -320,7 +325,18 @@ for position, past in enumerate(state.messages):
     show_message(past, position)
 
 ready = bool(models and state.library)
-question = st.chat_input("Ask a question about your documents", disabled=not ready)
+starter = None
+starters = st.empty()
+if ready and not state.messages:
+    with starters.container():
+        st.header("What do you want to know?")
+        for text in STARTERS:
+            if st.button(text, icon=":material/arrow_forward:"):
+                starter = text
+
+question = st.chat_input("Ask a question about your documents", disabled=not ready) or starter
+if question or summary_request:
+    starters.empty()
 if summary_request and llm:
     name = state.library[summary_request]["name"]
     reply(f"Summarize {escape(name)}", lambda: summarize(llm, summary_request))
