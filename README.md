@@ -92,33 +92,59 @@ Open **Sources** under an answer to read the passages behind it. This one came f
 
 </details>
 
-## Run it
+## 🚀 Quick start
 
 You need Python 3.12 or newer.
 
 ```bash
+git clone https://github.com/amittiwari08/RAG-Powered-Document-QA-System.git
+cd RAG-Powered-Document-QA-System
+
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
+Then, in the app:
+
+1. Paste a free [Groq key](https://console.groq.com/keys) in the sidebar, or set up another model from the table below.
+2. Upload one or more files and press **Add to library**.
+3. Ask a question.
+
 The first upload downloads the embedding model (about 70 MB), and the first question downloads the reranker (about 80 MB).
 
-### Choose a language model
+### 🔑 Choose a language model
 
-Pick one of these:
+| Option | Good for | Set it up |
+|---|---|---|
+| **Groq** | The quickest start | Paste a key in the sidebar, or copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add it there |
+| **Ollama or another OpenAI-compatible server** | A model you already run or pay for | Set `LLM_BASE_URL` and `LLM_MODEL` in `secrets.toml`, plus `LLM_API_KEY` if the server needs one |
+| **Fully local** | Private documents | Run `pip install -r requirements-local.txt` |
 
-1. **Groq.** Get a free key at [console.groq.com/keys](https://console.groq.com/keys). Paste it in the sidebar, or copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add it there.
-2. **Ollama or another OpenAI-compatible server.** Set `LLM_BASE_URL` and `LLM_MODEL` in `secrets.toml`.
-3. **Fully local.** Run `pip install -r requirements-local.txt`. This compiles llama.cpp, so you need a C++ compiler and CMake. The model (`Qwen3.5-2B`, over 1 GB) downloads on first use, or beforehand with `python download_model.py`.
+The fully local option compiles llama.cpp, so it needs a C++ compiler and CMake. Its model (`Qwen3.5-2B`, over 1 GB) downloads on first use, or beforehand with `python download_model.py`.
 
-With a hosted model, your question, the recent conversation and the matching passages are sent to that service. With the local option, everything stays on your machine.
+> [!NOTE]
+> With a hosted model, your question, the recent conversation and the matching passages are sent to that service. When you ask for a summary, text from the document is sent too. With the fully local option, they stay on your machine.
 
-## Deploy
+## 🌍 Deploy
 
-- **Streamlit Community Cloud:** choose `streamlit_app.py`, pick Python 3.12 in the advanced settings, and add `GROQ_API_KEY` to the app's secrets. Anyone who can open the app can then use your key's quota. Leave the key out if visitors should bring their own.
-- **Hugging Face Spaces or any Docker host:** use the included `Dockerfile`. The app listens on port 7860. On Spaces, add `GROQ_API_KEY` as a secret. Spaces also needs a settings block at the top of the README with `sdk: docker` and `app_port: 7860`.
+**Streamlit Community Cloud**
+
+1. Choose `streamlit_app.py` as the main file, and Python 3.12 in the advanced settings.
+2. Add `GROQ_API_KEY` to the app's secrets, or leave it out if visitors should bring their own key.
+
+**Hugging Face Spaces or any Docker host**
+
+```bash
+docker build -t document-qa .
+docker run -p 7860:7860 -e GROQ_API_KEY=your-key document-qa
+```
+
+Then open `http://localhost:7860`. On Spaces, add `GROQ_API_KEY` as a secret, and put a settings block at the top of this README with `sdk: docker` and `app_port: 7860`.
+
+> [!WARNING]
+> If you add your own key to a public app, anyone who can open the app uses your key's quota.
 
 ## Settings
 
