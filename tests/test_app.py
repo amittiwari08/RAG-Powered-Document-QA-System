@@ -90,3 +90,11 @@ def test_only_real_citations_are_highlighted(start):
     shown = app.chat_message[1].markdown[0].value
     assert shown.count(":yellow-background[") == 1
     assert "[7]" in shown and "`row[1]`" in shown and "[1](https://example.com)" in shown
+
+
+def test_file_names_are_not_read_as_html(start):
+    app, _ = start()
+    upload(app, ("<img src=x>.txt", b"hello"))
+    cards = [e.proto.body for e in app.sidebar.get("html") if 'class="file"' in e.proto.body]
+    assert len(cards) == 1
+    assert "<img" not in cards[0] and "&lt;img" in cards[0]
