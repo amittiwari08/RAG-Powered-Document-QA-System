@@ -32,9 +32,13 @@ This technique is called **retrieval-augmented generation (RAG)**. A language mo
 </picture>
 </p>
 
-Open **Sources** under an answer to read the passages behind it. This one came from a scanned page, read with OCR:
+The first screen has everything you need to start:
 
-<img src="docs/images/sources.png" width="100%" alt="An answer with its sources open, showing the cited passage and the file it came from">
+<img src="docs/images/welcome.png" width="100%" alt="The welcome screen, with an upload box next to a page that has one sentence marked in yellow">
+
+Press a source under an answer to read the passage behind it:
+
+<img src="docs/images/sources.png" width="100%" alt="An answer with a source open, showing the cited passage and the file it came from">
 
 ## ✨ Features
 
@@ -108,9 +112,9 @@ streamlit run streamlit_app.py
 
 Then, in the app:
 
-1. Paste a free [Groq key](https://console.groq.com/keys) in the sidebar, or set up another model from the table below.
+1. Paste a free [Groq key](https://console.groq.com/keys) on the first screen, or set up another model from the table below.
 2. Upload one or more files and press **Add to library**.
-3. Ask a question.
+3. Ask a question, or pick one of the suggested ones.
 
 The first upload downloads the embedding model (about 70 MB), and the first question downloads the reranker (about 80 MB).
 
@@ -118,7 +122,7 @@ The first upload downloads the embedding model (about 70 MB), and the first ques
 
 | Option | Good for | Set it up |
 |---|---|---|
-| **Groq** | The quickest start | Paste a key in the sidebar, or copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add it there |
+| **Groq** | The quickest start | Paste a key in the app, or copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add it there |
 | **Ollama or another OpenAI-compatible server** | A model you already run or pay for | Set `LLM_BASE_URL` and `LLM_MODEL` in `secrets.toml`, plus `LLM_API_KEY` if the server needs one |
 | **Fully local** | Private documents | Run `pip install -r requirements-local.txt` |
 
@@ -186,6 +190,7 @@ app/
 ├── embeddings/embedder.py        Embedding and reranking models
 ├── retrieval/vector_store.py     Hybrid index
 └── generation/llm_chain.py       Prompts and language models
+assets/style.css                  Look of the screen, on top of .streamlit/config.toml
 docs/images/                      Pictures and icons for this page
 tests/                            Automated tests
 ```

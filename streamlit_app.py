@@ -1,10 +1,11 @@
 import hashlib
+import html
 import logging
 import re
 
 import streamlit as st
 
-from app.config import EMBEDDING_MODEL, RERANK_MODEL
+from app.config import BASE_DIR, EMBEDDING_MODEL, RERANK_MODEL
 from app.generation import llm_chain
 from app.ingestion.document_loader import SUPPORTED_EXTENSIONS, LoadError, load_document
 from app.processing.text_splitter import split_sections
@@ -12,20 +13,29 @@ from app.retrieval.vector_store import HybridIndex
 
 log = logging.getLogger(__name__)
 
-st.set_page_config(page_title="Document Q&A", page_icon="📖", layout="wide")
-st.html("""
-<style>
-.hero {
-    padding: 28px 34px; border-radius: 18px; border-bottom: 4px solid #FAAE62;
-    background: radial-gradient(circle at 96% 0%, rgba(250,174,98,.85) 0, rgba(250,174,98,.2) 110px,
-        transparent 190px), linear-gradient(135deg, #3E0856, #2A0540);
-}
-.hero h1 { color: #fff; font-family: Fraunces, serif; font-size: 2.2rem; margin: 0; padding: 0; }
-.hero p { color: rgba(255,255,255,.88); margin: 6px 0 0; max-width: 620px; }
-</style>
-<div class="hero"><h1>Document Q&amp;A</h1>
-<p>Ask questions in plain language and check every answer against its source.</p></div>
-""")
+st.set_page_config(page_title="Document Q&A", page_icon=":material/ink_highlighter:", layout="wide")
+st.html(BASE_DIR / "assets" / "style.css")
+
+BRAND = '<div class="brand"><span></span>Document Q&amp;A</div>'
+WELCOME = """
+<div class="welcome"><h1>Ask your documents. See the proof.</h1>
+<p>Add a file and ask about it in plain language. Every answer points to
+<mark>the exact passage</mark> it came from.</p></div>
+"""
+SCENE = """
+<div class="scene" aria-hidden="true">
+<div class="page"><b>Returns policy</b><i></i><i style="width:88%"></i><i style="width:64%"></i>
+<p><mark>Refunds are paid within ten working days of approval.</mark></p>
+<i></i><i style="width:92%"></i><i style="width:75%"></i></div>
+<div class="answer">You get the money back within ten working days. <mark>1</mark></div>
+</div>
+"""
+AVATARS = {"user": None, "assistant": ":material/ink_highlighter:"}
+STARTERS = [
+    "What are the main points?",
+    "Which dates and deadlines are mentioned?",
+    "Which amounts of money are mentioned?",
+]
 
 state = st.session_state
 state.setdefault("index", HybridIndex())
@@ -42,6 +52,20 @@ def escape(text: str) -> str:
 def money_safe(text: str) -> str:
     """Stop Streamlit from reading "$5 to $10" as a formula."""
     return text.replace("$", "\\$")
+
+
+def mark_citations(text: str, count: int) -> str:
+    """Highlight citations such as [1] or [2, 3], but leave code and links alone."""
+
+    def highlight(match: re.Match) -> str:
+        numbers = [int(n) for n in match[1].split(",")]
+        if not all(1 <= n <= count for n in numbers):
+            return match[0]
+        return " ".join(f":yellow-background[**{n}**]" for n in numbers)
+
+    parts = re.split(r"(```.*?```|`[^`\n]*`)", text, flags=re.DOTALL)
+    parts[::2] = [re.sub(r"\[(\d+(?:\s*,\s*\d+)*)\](?!\()", highlight, part) for part in parts[::2]]
+    return "".join(parts)
 
 
 def add_files(files) -> None:
@@ -82,23 +106,34 @@ def add_files(files) -> None:
 
 
 def show_sources(message: dict) -> None:
+    """One button per cited passage. The passages that weren't cited share the last one."""
     passages = message.get("sources")
     if not passages:
         return
     cited = llm_chain.cited_numbers(message["content"], len(passages))
-    title = f"Sources ({len(cited)} cited)" if cited else "Passages searched (none cited)"
-    with st.expander(title, icon=":material/format_quote:"):
-        rest = [n for n in range(1, len(passages) + 1) if n not in cited]
-        for n in cited + rest:
+    rest = [n for n in range(1, len(passages) + 1) if n not in cited]
+    with st.container(horizontal=True, gap="small"):
+        for n in cited:
             passage = passages[n - 1]
-            note = "" if n in cited else " · not cited"
-            st.markdown(f"**\\[{n}\\] {escape(llm_chain.label(passage))}**{note}")
-            st.text(passage.page_content)
+            title = escape(llm_chain.label(passage))
+            with st.popover(f":yellow-background[**{n}**] {title}"):
+                st.markdown(f"**{title}**")
+                st.text(passage.page_content)
+        if rest:
+            with st.popover(f"{len(rest)} not cited" if cited else "Passages searched"):
+                for n in rest:
+                    st.markdown(f"**{n}. {escape(llm_chain.label(passages[n - 1]))}**")
+                    st.text(passages[n - 1].page_content)
 
 
-def show_message(message: dict) -> None:
-    with st.chat_message(message["role"]):
-        st.markdown(money_safe(message["content"]))
+def show_message(message: dict, position: int) -> None:
+    kind = "question" if message["role"] == "user" else "answer"
+    with (
+        st.container(key=f"{kind}_{position}"),
+        st.chat_message(message["role"], avatar=AVATARS[message["role"]]),
+    ):
+        text = mark_citations(money_safe(message["content"]), len(message.get("sources", [])))
+        st.markdown(text)
         if message.get("note"):
             st.caption(message["note"])
         show_sources(message)
@@ -119,8 +154,12 @@ def stream_and_keep(stream):
 def reply(user_text: str, produce) -> None:
     """Show the user's message, run `produce` for the answer, and save both."""
     question = {"role": "user", "content": user_text}
-    show_message(question)
-    with st.chat_message("assistant"):
+    position = len(state.messages)
+    show_message(question, position)
+    with (
+        st.container(key=f"answer_{position + 1}"),
+        st.chat_message("assistant", avatar=AVATARS["assistant"]),
+    ):
         try:
             answer = produce()
         except Exception as error:
@@ -168,10 +207,7 @@ def transcript() -> str:
     return "\n\n".join(parts)
 
 
-summary_request = None
-
-with st.sidebar:
-    st.subheader("Documents")
+def upload_form() -> None:
     with st.form("upload", clear_on_submit=True, border=False):
         files = st.file_uploader(
             "Add documents", type=SUPPORTED_EXTENSIONS, accept_multiple_files=True
@@ -180,40 +216,70 @@ with st.sidebar:
     if submitted and files:
         add_files(files)
         st.rerun()
-
     for kind, text in state.notices:
         getattr(st, kind)(text)
     state.notices = []
 
-    for doc_id, doc in list(state.library.items()):
-        info, menu = st.columns([5, 1], vertical_alignment="center")
-        info.markdown(f"**{escape(doc['name'])}**")
-        info.caption(f"Passages: {doc['passages']} · {max(doc['size_kb'], 1):,.0f} KB")
-        with menu.popover("", icon=":material/more_vert:", help="Document options"):
-            if st.button("Summarize", key=f"summarize_{doc_id}", icon=":material/summarize:"):
-                summary_request = doc_id
-            if st.button("Remove", key=f"remove_{doc_id}", icon=":material/delete:"):
-                state.index.remove(doc_id)
-                del state.library[doc_id]
-                st.rerun()
 
-    st.subheader("Model")
-    groq_key = st.text_input(
+def key_input() -> None:
+    st.text_input(
         "Groq API key",
+        key="groq_key",
         type="password",
         help="Optional if the app already has a model. Kept only for this browser session.",
     )
-    models = llm_chain.available_models(groq_key.strip())
-    llm = models[st.selectbox("Answer with", list(models))] if models else None
+
+
+def file_card(doc: dict) -> str:
+    name = html.escape(doc["name"])
+    kind = html.escape(doc["name"].rsplit(".", 1)[-1].upper()[:4])
+    size = f"{max(doc['size_kb'], 1):,.0f} KB, passages: {doc['passages']}"
+    return (
+        f'<div class="file"><span class="kind">{kind}</span><div class="text">'
+        f'<div class="name" title="{name}">{name}</div><div class="size">{size}</div></div></div>'
+    )
+
+
+models = llm_chain.available_models(state.get("groq_key", "").strip())
+llm = None
+summary_request = None
+
+with st.sidebar:
+    st.html(BRAND)
+    if state.library:
+        st.header("Library")
+        for doc_id, doc in list(state.library.items()):
+            with st.container(horizontal=True, vertical_alignment="center", wrap=False):
+                st.html(file_card(doc))
+                with st.popover("", icon=":material/more_vert:", help="Document options"):
+                    if st.button(
+                        "Summarize", key=f"summarize_{doc_id}", icon=":material/summarize:"
+                    ):
+                        summary_request = doc_id
+                    if st.button("Remove", key=f"remove_{doc_id}", icon=":material/delete:"):
+                        state.index.remove(doc_id)
+                        del state.library[doc_id]
+                        st.rerun()
+        upload_form()
+
+    if models:
+        st.header("Model")
+        llm = models[st.selectbox("Answer with", list(models))]
+        key_input()
 
     if state.messages:
-        st.subheader("Conversation")
-        st.download_button(
-            "Download", transcript, "conversation.md", icon=":material/download:", width="stretch"
-        )
-        if st.button("Clear", icon=":material/delete_sweep:", width="stretch"):
-            state.messages = []
-            st.rerun()
+        st.header("Conversation")
+        with st.container(horizontal=True):
+            st.download_button(
+                "Download",
+                transcript,
+                "conversation.md",
+                icon=":material/download:",
+                width="stretch",
+            )
+            if st.button("Clear", icon=":material/delete_sweep:", width="stretch"):
+                state.messages = []
+                st.rerun()
 
     with st.expander("How it works"):
         st.markdown(
@@ -228,14 +294,23 @@ Groq, your question and the matching passages are sent to that service.
 """
         )
 
+if not state.library and not state.messages:
+    left, right = st.columns([11, 9], gap="large", vertical_alignment="center")
+    with left:
+        st.html(WELCOME)
+        upload_form()
+    right.html(SCENE)
+elif not state.library:
+    upload_form()
+
 if not models:
-    st.info(
-        "Add a language model to get answers. Paste a free key from "
-        "[Groq](https://console.groq.com/keys) in the sidebar, or see the README to run "
-        "a model on your own machine."
-    )
-if not state.library:
-    st.info("Add a document in the sidebar to begin.")
+    with st.container(border=True):
+        st.markdown(
+            "**Connect a language model to get answers.** Paste a free key from "
+            "[Groq](https://console.groq.com/keys), or see the README to run a model on "
+            "your own machine."
+        )
+        key_input()
 
 chosen: list[str] = []
 if len(state.library) > 1:
@@ -246,11 +321,22 @@ if len(state.library) > 1:
         placeholder="All documents",
     )
 
-for past in state.messages:
-    show_message(past)
+for position, past in enumerate(state.messages):
+    show_message(past, position)
 
 ready = bool(models and state.library)
-question = st.chat_input("Ask a question about your documents", disabled=not ready)
+starter = None
+starters = st.empty()
+if ready and not state.messages:
+    with starters.container():
+        st.header("What do you want to know?")
+        for text in STARTERS:
+            if st.button(text, icon=":material/arrow_forward:"):
+                starter = text
+
+question = st.chat_input("Ask a question about your documents", disabled=not ready) or starter
+if question or summary_request:
+    starters.empty()
 if summary_request and llm:
     name = state.library[summary_request]["name"]
     reply(f"Summarize {escape(name)}", lambda: summarize(llm, summary_request))

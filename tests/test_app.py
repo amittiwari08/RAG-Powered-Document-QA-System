@@ -39,6 +39,8 @@ def test_upload_ask_follow_up_and_remove(start):
     assert "\\$5 to \\$10" in app.chat_message[1].markdown[0].value
     assert app.session_state.messages[1]["content"].startswith("It costs $5")
 
+    assert ":yellow-background[**1**]" in app.chat_message[1].markdown[0].value
+
     app.chat_input[0].set_value("And refunds?").run()
     assert len(app.chat_message) == 4
     assert "Searched for: refund time" in app.chat_message[3].caption[0].value
@@ -79,3 +81,38 @@ def test_sessions_do_not_share_documents(start):
     second, _ = start()
     assert second.session_state.library == {}
     assert len(second.session_state["index"]) == 0
+
+
+def test_only_real_citations_are_highlighted(start):
+    app, _ = start("Ten days [1], not [7]. Use `row[1]` or [1](https://example.com).")
+    upload(app, ("fees.txt", b"Refunds take ten days."))
+    app.chat_input[0].set_value("When?").run()
+    shown = app.chat_message[1].markdown[0].value
+    assert shown.count(":yellow-background[") == 1
+    assert "[7]" in shown and "`row[1]`" in shown and "[1](https://example.com)" in shown
+
+
+def test_file_names_are_not_read_as_html(start):
+    app, _ = start()
+    upload(app, ("<img src=x>.txt", b"hello"))
+    cards = [e.proto.body for e in app.sidebar.get("html") if 'class="file"' in e.proto.body]
+    assert len(cards) == 1
+    assert "<img" not in cards[0] and "&lt;img" in cards[0]
+
+
+def test_key_box_moves_to_the_sidebar_and_keeps_the_key(fake_models, monkeypatch):
+    models = lambda key="": {"fake": FakeLLM()} if key else {}  # noqa: E731
+    monkeypatch.setattr(llm_chain, "available_models", models)
+    app = AppTest.from_file("../streamlit_app.py", default_timeout=30).run()
+    assert not app.sidebar.text_input
+    app.text_input[0].set_value("gsk_test").run()
+    assert not app.exception
+    assert app.sidebar.text_input[0].value == "gsk_test"
+
+
+def test_starter_question_is_asked(start):
+    app, llm = start("Ten days [1].")
+    upload(app, ("fees.txt", b"Refunds take ten days."))
+    click(app, "What are the main points?")
+    assert app.session_state.messages[0]["content"] == "What are the main points?"
+    assert "What are the main points?" not in [b.label for b in app.button]
