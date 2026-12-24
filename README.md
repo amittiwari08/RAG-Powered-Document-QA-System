@@ -146,7 +146,7 @@ Then open `http://localhost:7860`. On Spaces, add `GROQ_API_KEY` as a secret, an
 > [!WARNING]
 > If you add your own key to a public app, anyone who can open the app uses your key's quota.
 
-## Settings
+## 🔧 Settings
 
 Set these as environment variables or in `secrets.toml`:
 
@@ -154,40 +154,61 @@ Set these as environment variables or in `secrets.toml`:
 |---|---|---|
 | `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Any FastEmbed text model |
 | `RERANK_MODEL` | `Xenova/ms-marco-MiniLM-L-6-v2` | Any FastEmbed cross-encoder, or empty to turn it off |
-| `CHUNK_SIZE`, `CHUNK_OVERLAP` | `1000`, `150` | Passage size, in characters |
+| `CHUNK_SIZE`, `CHUNK_OVERLAP` | `1000`, `150` | Passage size and overlap, in characters |
+| `CANDIDATES` | `20` | Passages given to the reranker |
 | `TOP_K` | `5` | Passages given to the language model |
 | `OCR_MAX_PAGES` | `30` | Scanned pages read per PDF |
 
-The default search models are made for English. For Hindi and other languages, set `EMBEDDING_MODEL` to `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` and `RERANK_MODEL` to `BAAI/bge-reranker-v2-m3-int8`. The included OCR model may not read Hindi.
+<details>
+<summary><b>Using Hindi or another language</b></summary>
+<br>
 
-## Tests
+The default search models are made for English. For other languages, set:
+
+```toml
+EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+RERANK_MODEL = "BAAI/bge-reranker-v2-m3-int8"
+```
+
+The included OCR model may not read Hindi.
+
+</details>
+
+## 🗂️ Project structure
+
+```
+streamlit_app.py                  Screen and conversation
+download_model.py                 Fetches the local model ahead of time
+app/
+├── config.py                     Settings
+├── ingestion/document_loader.py  Reads files into sections
+├── processing/text_splitter.py   Splits sections into passages
+├── embeddings/embedder.py        Embedding and reranking models
+├── retrieval/vector_store.py     Hybrid index
+└── generation/llm_chain.py       Prompts and language models
+docs/images/                      Pictures and icons for this page
+tests/                            Automated tests
+```
+
+## 🧪 Tests
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests use small stand-ins for the embedding and language models, so they run offline.
+The tests use small stand-ins for the embedding and language models, so they don't download any models.
 
-## Known limits
+## 🚧 Known limits
 
 - Documents and chats are gone when the browser session ends.
+- A file can be up to 50 MB.
 - OCR takes a few seconds per page on a CPU and can misread figures.
 - Old Office formats (`.doc`, `.xls`, `.ppt`) aren't supported. Save them in the newer format first.
-
-## Project structure
-
-```
-streamlit_app.py                  Screen and conversation
-app/config.py                     Settings
-app/ingestion/document_loader.py  Reads files into sections
-app/processing/text_splitter.py   Splits sections into passages
-app/embeddings/embedder.py        Embedding and reranking models
-app/retrieval/vector_store.py     Hybrid index
-app/generation/llm_chain.py       Prompts and language models
-tests/                            Automated tests
-```
+- A language model can still make mistakes, so check the sources before you rely on an answer.
 
 ## 🧑‍💻 Author
 
 Built by Sualiha as part of an ML/backend portfolio project.
+
+<sub>Icons by <a href="https://lucide.dev">Lucide</a> (ISC licence). Fonts: Fraunces and Manrope (SIL Open Font License).</sub>
