@@ -5,28 +5,33 @@ maxUploadSize = 50
 gatherUsageStats = false
 
 [theme]
-font = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap, sans-serif"
-headingFont = "Fraunces:https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700;800&display=swap, serif"
-baseRadius = "0.7rem"
+font = "Instrument Sans:https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap, sans-serif"
+baseRadius = "0.6rem"
 
 [theme.light]
-primaryColor = "#5C1980"
-backgroundColor = "#FFF8F0"
-secondaryBackgroundColor = "#F6E9DA"
-textColor = "#2B0A3D"
-borderColor = "#E9D9C3"
+primaryColor = "#191919"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F3F0"
+textColor = "#191919"
+borderColor = "#DEDEDA"
+linkColor = "#1F4FD8"
+yellowBackgroundColor = "#FFE45C"
+yellowTextColor = "#191919"
 
 [theme.light.sidebar]
-backgroundColor = "#FBEEDD"
+backgroundColor = "#F3F3F0"
 secondaryBackgroundColor = "#FFFFFF"
 
 [theme.dark]
-primaryColor = "#FAAE62"
-backgroundColor = "#1B0B26"
-secondaryBackgroundColor = "#2C163B"
-textColor = "#F7EDF9"
-borderColor = "#4A2D5C"
+primaryColor = "#FFE45C"
+backgroundColor = "#191918"
+secondaryBackgroundColor = "#2A2A28"
+textColor = "#F4F4F1"
+borderColor = "#3A3A37"
+linkColor = "#9DB8FF"
+yellowBackgroundColor = "#FFE45C"
+yellowTextColor = "#191919"
 
 [theme.dark.sidebar]
-backgroundColor = "#241131"
-secondaryBackgroundColor = "#341C45"
+backgroundColor = "#222220"
+secondaryBackgroundColor = "#30302D"
