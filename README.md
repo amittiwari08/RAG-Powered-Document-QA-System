@@ -32,6 +32,10 @@ This technique is called **retrieval-augmented generation (RAG)**. A language mo
 </picture>
 </p>
 
+The first screen has everything you need to start:
+
+<img src="docs/images/welcome.png" width="100%" alt="The welcome screen, with an upload box next to a page that has one sentence marked in yellow">
+
 Press a source under an answer to read the passage behind it:
 
 <img src="docs/images/sources.png" width="100%" alt="An answer with a source open, showing the cited passage and the file it came from">
