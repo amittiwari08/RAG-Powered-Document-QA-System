@@ -1,15 +1,15 @@
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain.docstore.document import Document
-from app.config import CHUNK_SIZE, CHUNK_OVERLAP
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-def split_text(raw_text: str, source_name: str) -> list[Document]:
+from app.config import CHUNK_OVERLAP, CHUNK_SIZE
+
+
+def split_sections(sections: list[Document]) -> list[Document]:
+    """Split sections into passages. Each passage keeps its section's metadata."""
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
-        separators=["\n\n", "\n", ". ", " ", ""],
+        separators=["\n\n", "\n", ". ", "। ", " ", ""],
+        keep_separator="end",
     )
-    chunks = splitter.split_text(raw_text)
-    return [
-        Document(page_content=chunk, metadata={"source": source_name, "chunk_id": i})
-        for i, chunk in enumerate(chunks)
-    ]
+    return splitter.split_documents(sections)

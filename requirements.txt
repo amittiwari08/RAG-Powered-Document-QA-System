@@ -1,32 +1,25 @@
-@"
-# Core orchestration
-langchain==0.2.16
-langchain-community==0.2.16
-langchain-huggingface==0.0.3
+# LangChain building blocks
+langchain-core>=1.9,<2
+langchain-text-splitters>=1.2,<2
 
-# Embeddings
-sentence-transformers==3.0.1
-huggingface-hub==0.24.6
+# Embeddings, reranking and search (ONNX, no PyTorch needed)
+fastembed>=0.10,<0.11
+faiss-cpu>=1.16,<2
+bm25s>=0.3.17,<0.4
+numpy>=2.2,<3
 
-# Vector store
-faiss-cpu>=1.9.0
+# Language model client (Groq, OpenAI, Ollama and other compatible servers)
+openai>=3.76,<4
 
-# Local LLM
-llama-cpp-python
-
-# Document parsing
-pypdf==4.3.1
-python-docx==1.1.2
-odfpy>=1.4.1
-openpyxl>=3.1.2
-python-pptx>=0.6.23
-pandas>=2.0.0
+# Document parsing and OCR
+pypdfium2>=5.16,<6
+python-docx>=1.2,<2
+python-pptx>=1.0.2,<2
+openpyxl>=3.1.5,<4
+odfpy>=1.4.1,<2
+rapidocr>=3.10,<4
+onnxruntime>=1.24,<2
+Pillow>=12
 
 # UI
-streamlit>=1.39.0
-
-# Utilities
-python-dotenv==1.0.1
-numpy>=1.26.4
-Pillow>=11.0.0
-"@ | Set-Content requirements.txt
+streamlit>=1.69,<2
