@@ -1,100 +1,106 @@
+"""The language models that can answer questions."""
+
+import importlib.util
 import os
+import threading
+from collections.abc import Iterator
+from functools import lru_cache
 
-import streamlit as st
-from huggingface_hub import hf_hub_download
-from langchain_community.llms import LlamaCpp
+import openai
 
-from app.config import (
-    LLM_MODEL_PATH,
-    LLM_REPO_ID,
-    LLM_SOURCE_FILENAME,
-    LLM_N_CTX,
-    LLM_N_THREADS,
-    LLM_MAX_TOKENS,
-    LLM_TEMPERATURE,
-)
+from app import config
 
 
-PROMPT_TEMPLATE = """You are a careful research assistant. Answer the question using ONLY the context below.
+class ChatServer:
+    """A model behind an OpenAI-compatible API, such as Groq, Ollama or OpenAI."""
 
-Rules:
+    def __init__(self, base_url: str, api_key: str, model: str):
+        self.model = model
+        self.is_groq = base_url == config.GROQ_BASE_URL
+        self._client = openai.OpenAI(base_url=base_url, api_key=api_key or "none", timeout=120)
 
-- Base your answer strictly on the provided context. Do not use outside knowledge.
-- Be thorough and specific — include relevant names, numbers, and details from the context.
-- If the context only partially answers the question, say what you found and note what's missing.
-- If the answer is not in the context at all, say "I don't know" — never guess or make one up.
-- Write in clear, complete sentences.
-
-Context:
-{context}
-
-Question: {question}
-
-Answer:"""
-
-
-def ensure_model():
-    """Download the GGUF model if it is not already available."""
-
-    if os.path.exists(LLM_MODEL_PATH):
-        return LLM_MODEL_PATH
-
-    model_dir = os.path.dirname(LLM_MODEL_PATH)
-    os.makedirs(model_dir, exist_ok=True)
-
-    with st.spinner(
-        "Downloading the language model for the first time. "
-        "This may take a few minutes..."
-    ):
-        downloaded_path = hf_hub_download(
-            repo_id=LLM_REPO_ID,
-            filename=LLM_SOURCE_FILENAME,
-            local_dir=model_dir,
-        )
-
-    return downloaded_path
+    def stream(self, messages: list[dict]) -> Iterator[str]:
+        # The gpt-oss models reason first. Low effort keeps answers quick.
+        extra = {"reasoning_effort": "low"} if self.is_groq and "gpt-oss" in self.model else {}
+        with self._client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=config.TEMPERATURE,
+            max_tokens=config.MAX_TOKENS,
+            stream=True,
+            **extra,
+        ) as chunks:
+            for chunk in chunks:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
 
 
-@st.cache_resource(show_spinner="Loading local language model...")
-def load_llm():
-    """Download and load the local Llama model."""
+class LocalModel:
+    """A GGUF model running in this process. Downloaded on first use."""
 
-    model_path = ensure_model()
+    model = config.LOCAL_FILENAME
 
-    return LlamaCpp(
-        model_path=model_path,
-        n_ctx=LLM_N_CTX,
-        n_threads=LLM_N_THREADS,
-        max_tokens=LLM_MAX_TOKENS,
-        temperature=LLM_TEMPERATURE,
-        stop=["Question:", "\nQuestion"],
-        streaming=True,
+    def stream(self, messages: list[dict]) -> Iterator[str]:
+        llm, lock = _load_local()
+        with lock:  # one shared model can only write one answer at a time
+            for chunk in llm.create_chat_completion(
+                messages,
+                temperature=config.TEMPERATURE,
+                max_tokens=config.MAX_TOKENS,
+                stream=True,
+            ):
+                if text := chunk["choices"][0]["delta"].get("content"):
+                    yield text
+
+
+def download_local_model() -> str:
+    path = config.LOCAL_MODEL_DIR / config.LOCAL_FILENAME
+    if path.exists():
+        return str(path)
+    from huggingface_hub import hf_hub_download
+
+    return hf_hub_download(
+        config.LOCAL_REPO_ID, config.LOCAL_FILENAME, local_dir=config.LOCAL_MODEL_DIR
+    )
+
+
+@lru_cache(maxsize=1)
+def _load_local():
+    from llama_cpp import Llama
+
+    llm = Llama(
+        model_path=download_local_model(),
+        n_ctx=config.LOCAL_N_CTX,
+        n_threads=config.LOCAL_N_THREADS,
         verbose=False,
     )
+    return llm, threading.Lock()
 
 
-def get_relevant_docs(retriever, question):
-    """Run document retrieval."""
+def available_models(groq_key: str = "") -> dict[str, ChatServer | LocalModel]:
+    """Map a display name to each model that is set up, best default first."""
+    models: dict[str, ChatServer | LocalModel] = {}
+    base_url, model = os.getenv("LLM_BASE_URL"), os.getenv("LLM_MODEL")
+    if base_url and model:
+        models[model] = ChatServer(base_url, os.getenv("LLM_API_KEY", ""), model)
+    if groq_key := groq_key or os.getenv("GROQ_API_KEY", ""):
+        for name in config.GROQ_MODELS:
+            models[f"{name.split('/')[-1]} (Groq)"] = ChatServer(
+                config.GROQ_BASE_URL, groq_key, name
+            )
+    if importlib.util.find_spec("llama_cpp"):
+        models[f"Local: {config.LOCAL_FILENAME.removesuffix('.gguf')}"] = LocalModel()
+    return models
 
-    return retriever.invoke(question)
 
-
-def stream_answer(llm, docs, question):
-    """Generate a streaming answer from retrieved documents."""
-
-    context = "\n\n".join(
-        doc.page_content
-        for doc in docs
-    )
-
-    prompt = PROMPT_TEMPLATE.format(
-        context=context,
-        question=question,
-    )
-
-    for chunk in llm.stream(prompt):
-        yield (
-            chunk
-            if isinstance(chunk, str)
-            else getattr(chunk, "content", str(chunk))
-        )
+def explain_error(error: Exception) -> str:
+    """Say what went wrong and what to do about it, without leaking details."""
+    if isinstance(error, openai.AuthenticationError):
+        return "The API key was rejected. Check the key and try again."
+    if isinstance(error, openai.RateLimitError):
+        return "The model's rate limit was reached. Wait a minute, or pick another model."
+    if isinstance(error, openai.NotFoundError):
+        return "The model name wasn't found on the server. Pick another model."
+    if isinstance(error, openai.APIConnectionError):
+        return "The model server can't be reached. Check that it is running and you're online."
+    return f"The model failed to answer ({type(error).__name__}). See the app's log for details."
