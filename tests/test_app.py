@@ -98,3 +98,13 @@ def test_file_names_are_not_read_as_html(start):
     cards = [e.proto.body for e in app.sidebar.get("html") if 'class="file"' in e.proto.body]
     assert len(cards) == 1
     assert "<img" not in cards[0] and "&lt;img" in cards[0]
+
+
+def test_key_box_moves_to_the_sidebar_and_keeps_the_key(fake_models, monkeypatch):
+    models = lambda key="": {"fake": FakeLLM()} if key else {}  # noqa: E731
+    monkeypatch.setattr(llm_chain, "available_models", models)
+    app = AppTest.from_file("../streamlit_app.py", default_timeout=30).run()
+    assert not app.sidebar.text_input
+    app.text_input[0].set_value("gsk_test").run()
+    assert not app.exception
+    assert app.sidebar.text_input[0].value == "gsk_test"

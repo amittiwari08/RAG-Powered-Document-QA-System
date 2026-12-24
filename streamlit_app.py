@@ -257,10 +257,10 @@ with st.sidebar:
                         st.rerun()
         upload_form()
 
-    st.header("Model")
     if models:
+        st.header("Model")
         llm = models[st.selectbox("Answer with", list(models))]
-    key_input()
+        key_input()
 
     if state.messages:
         st.header("Conversation")
@@ -299,11 +299,13 @@ elif not state.library:
     upload_form()
 
 if not models:
-    st.info(
-        "Add a language model to get answers. Paste a free key from "
-        "[Groq](https://console.groq.com/keys) in the sidebar, or see the README to run "
-        "a model on your own machine."
-    )
+    with st.container(border=True):
+        st.markdown(
+            "**Connect a language model to get answers.** Paste a free key from "
+            "[Groq](https://console.groq.com/keys), or see the README to run a model on "
+            "your own machine."
+        )
+        key_input()
 
 chosen: list[str] = []
 if len(state.library) > 1:
