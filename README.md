@@ -1,125 +1,109 @@
-# 📖 Document Q&A — RAG-Powered Chat Over Your Own Files
+# 📖 Document Q&A: RAG chat over your own files
 
-Ask questions in plain language and get answers grounded in your own documents — every claim traceable back to the exact source passage. Built end-to-end with a local, CPU-friendly Retrieval-Augmented Generation (RAG) pipeline.
+Ask questions in plain language and get answers from your own documents. Each answer cites the passages it came from, with the page, slide or row.
 
-**[🔗 Live Demo on HuggingFace Spaces](#)** *(add your Space link here once deployed)*
+## Features
 
----
+- **Many formats:** PDF, DOCX, ODT, PPTX, XLSX, CSV, HTML, Markdown, text, code files and images
+- **OCR:** scanned PDFs and photos of documents are read on your machine
+- **Hybrid search:** meaning (embeddings with FAISS) and exact words (BM25) are searched together
+- **Reranking:** a cross-encoder puts the best passages first
+- **Cited answers:** answers carry `[1]`-style citations, and the full passages are shown below them
+- **Follow-up questions:** "And in 2024?" is turned into a full question before the search
+- **Summaries and filters:** summarize one document, or search only the ones you pick
+- **Your choice of model:** Groq, any OpenAI-compatible server (Ollama, OpenAI and others), or a local GGUF model
+- **Private sessions:** documents stay in memory for one browser session, and other visitors can't see them
 
-## ✨ Features
-
-- **Multi-format ingestion** — PDF, DOCX, ODT, TXT, Markdown, XLSX, CSV, PPTX, and plain-text code files (`.py`, `.java`, `.cpp`, `.c`, `.html`, `.css`)
-- **Fully local inference** — no external API calls; runs entirely on CPU using a quantized open-weight model
-- **Grounded, cited answers** — every response links back to the specific passages it was generated from
-- **Chat-style interface** — persistent conversation history, live document library, and processing stats
-- **Graceful failure handling** — scanned/image-only PDFs, empty files, and unsupported formats are caught and reported per-file instead of crashing the app
-
----
-
-## 🏗️ Architecture
+## How it works
 
 ```
-Document Upload
-      │
-      ▼
-┌─────────────┐     ┌──────────────┐     ┌────────────────┐
-│   Loader    │────▶│   Splitter   │────▶│    Embedder     │
-│ (per format)│     │ (chunking)   │     │ (MiniLM-L6-v2)  │
-└─────────────┘     └──────────────┘     └────────────────┘
-                                                   │
-                                                   ▼
-                                          ┌────────────────┐
-                                          │  FAISS Index    │
-                                          │ (vector store)  │
-                                          └────────────────┘
-                                                   │
-        User Question ────────────────────────────┤
-                                                   ▼
-                                          ┌────────────────┐
-                                          │   Retriever     │
-                                          │  (top-k search) │
-                                          └────────────────┘
-                                                   │
-                                                   ▼
-                                          ┌────────────────┐
-                                          │   TinyLlama     │
-                                          │ (RAG generation)│
-                                          └────────────────┘
-                                                   │
-                                                   ▼
-                                          Grounded Answer + Sources
+Files ─▶ Loader / OCR ─▶ Splitter ─▶ Embeddings ─▶ FAISS + BM25 index
+                                                          │
+Question ─▶ Rewrite follow-ups ─▶ Hybrid search ──────────┘
+                                       │
+                                       ▼
+                                   Reranker ─▶ Language model ─▶ Answer with citations
 ```
 
 | Stage | Tool |
 |---|---|
-| Orchestration | LangChain |
-| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` |
-| Vector store | FAISS (CPU) |
-| LLM | TinyLlama-1.1B-Chat (Q4_K_M GGUF) via `llama-cpp-python` |
+| Splitting | LangChain text splitters |
+| Embeddings | `BAAI/bge-small-en-v1.5` through FastEmbed (ONNX, no PyTorch) |
+| Search | FAISS and BM25, merged with reciprocal rank fusion |
+| Reranker | `Xenova/ms-marco-MiniLM-L-6-v2` |
+| OCR | RapidOCR |
+| Language model | `gpt-oss-20b` on Groq by default, or a local or OpenAI-compatible model |
 | UI | Streamlit |
-| Deployment | HuggingFace Spaces (CPU basic tier) |
 
----
+## Run it
 
-## 📁 Project Structure
-
-```
-rag-doc-qa/
-├── streamlit_app.py          # Main entry point
-├── app/
-│   ├── config.py
-│   ├── ingestion/document_loader.py
-│   ├── processing/text_splitter.py
-│   ├── embeddings/embedder.py
-│   ├── retrieval/vector_store.py
-│   └── generation/llm_chain.py
-├── models/                   # GGUF model (auto-downloaded, not committed)
-├── data/faiss_index/         # Persisted vector index (generated, not committed)
-├── requirements.txt
-├── packages.txt              # System deps for HF Spaces
-└── README.md
-```
-
----
-
-## 🚀 Running Locally
-
-**Requirements:** Python 3.11 (recommended via conda — this project hit version-compatibility issues on Python 3.13)
+You need Python 3.12 or newer.
 
 ```bash
-# Create environment
-conda create -n ragqa python=3.11 -y
-conda activate ragqa
-
-# Install dependencies
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pip install llama-cpp-python --prefer-binary
-
-# Run
 streamlit run streamlit_app.py
 ```
 
-The TinyLlama model (~640MB) downloads automatically on first run.
+The first upload downloads the embedding model (about 70 MB), and the first question downloads the reranker (about 80 MB).
 
----
+### Choose a language model
 
-## ⚠️ Known Limitations
+Pick one of these:
 
-- **No OCR** — scanned/image-only PDFs without a text layer aren't supported
-- **Ephemeral storage on free-tier HF Spaces** — the vector index and model re-download/rebuild after the Space sleeps and wakes up
-- **CPU-only inference** — response latency is higher than a hosted API; expect several seconds to ~1 minute per answer depending on hardware
-- **No cross-session persistence** — uploaded documents don't persist between browser sessions
+1. **Groq.** Get a free key at [console.groq.com/keys](https://console.groq.com/keys). Paste it in the sidebar, or copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add it there.
+2. **Ollama or another OpenAI-compatible server.** Set `LLM_BASE_URL` and `LLM_MODEL` in `secrets.toml`.
+3. **Fully local.** Run `pip install -r requirements-local.txt`. This compiles llama.cpp, so you need a C++ compiler and CMake. The model (`Qwen3.5-2B`, over 1 GB) downloads on first use, or beforehand with `python download_model.py`.
 
----
+With a hosted model, your question, the recent conversation and the matching passages are sent to that service. With the local option, everything stays on your machine.
 
-## 🔭 Possible Future Improvements
+## Deploy
 
-- OCR support for scanned documents (Tesseract)
-- Reranking retrieved chunks with a cross-encoder for improved relevance
-- Multi-turn conversational memory (follow-up question support)
-- Archive (`.zip`) support with recursive extraction
+- **Streamlit Community Cloud:** choose `streamlit_app.py`, pick Python 3.12 in the advanced settings, and add `GROQ_API_KEY` to the app's secrets. Anyone who can open the app can then use your key's quota. Leave the key out if visitors should bring their own.
+- **Hugging Face Spaces or any Docker host:** use the included `Dockerfile`. The app listens on port 7860. On Spaces, add `GROQ_API_KEY` as a secret. Spaces also needs a settings block at the top of the README with `sdk: docker` and `app_port: 7860`.
 
----
+## Settings
+
+Set these as environment variables or in `secrets.toml`:
+
+| Name | Default | What it does |
+|---|---|---|
+| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Any FastEmbed text model |
+| `RERANK_MODEL` | `Xenova/ms-marco-MiniLM-L-6-v2` | Any FastEmbed cross-encoder, or empty to turn it off |
+| `CHUNK_SIZE`, `CHUNK_OVERLAP` | `1000`, `150` | Passage size, in characters |
+| `TOP_K` | `5` | Passages given to the language model |
+| `OCR_MAX_PAGES` | `30` | Scanned pages read per PDF |
+
+The default search models are made for English. For Hindi and other languages, set `EMBEDDING_MODEL` to `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` and `RERANK_MODEL` to `BAAI/bge-reranker-v2-m3-int8`. The included OCR model may not read Hindi.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests use small stand-ins for the embedding and language models, so they run offline.
+
+## Known limits
+
+- Documents and chats are gone when the browser session ends.
+- OCR takes a few seconds per page on a CPU and can misread figures.
+- Old Office formats (`.doc`, `.xls`, `.ppt`) aren't supported. Save them in the newer format first.
+
+## Project structure
+
+```
+streamlit_app.py                  Screen and conversation
+app/config.py                     Settings
+app/ingestion/document_loader.py  Reads files into sections
+app/processing/text_splitter.py   Splits sections into passages
+app/embeddings/embedder.py        Embedding and reranking models
+app/retrieval/vector_store.py     Hybrid index
+app/generation/llm_chain.py       Prompts and language models
+tests/                            Automated tests
+```
 
 ## 🧑‍💻 Author
 
