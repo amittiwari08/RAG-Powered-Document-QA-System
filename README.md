@@ -1,6 +1,40 @@
-# 📖 Document Q&A: RAG chat over your own files
+<p align="center">
+  <img src="docs/images/banner.svg" width="100%" alt="Document Q&A. Ask your files a question. See the exact passage behind the answer.">
+</p>
 
-Ask questions in plain language and get answers from your own documents. Each answer cites the passages it came from, with the page, slide or row.
+<p align="center">
+  <a href="https://github.com/amittiwari08/RAG-Powered-Document-QA-System/actions/workflows/tests.yml"><img src="https://github.com/amittiwari08/RAG-Powered-Document-QA-System/actions/workflows/tests.yml/badge.svg?branch=main" height="24" alt="Test status"></a>
+  <img src="docs/images/icons/badge-python.svg" height="24" alt="Python 3.12 or newer">
+  <img src="docs/images/icons/badge-streamlit.svg" height="24" alt="Streamlit UI">
+  <img src="docs/images/icons/badge-search.svg" height="24" alt="FAISS and BM25 search">
+  <img src="docs/images/icons/badge-local.svg" height="24" alt="Runs locally or on Groq">
+</p>
+
+<p align="center">
+  <a href="#-see-it-work">See it work</a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-how-it-works">How it works</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-deploy">Deploy</a> ·
+  <a href="#-settings">Settings</a>
+</p>
+
+Upload your PDFs, Word files, slides, spreadsheets or scans, then ask about them in plain language. The app finds the passages that matter, has a language model answer from them, and shows you those passages so you can check the answer yourself.
+
+This technique is called **retrieval-augmented generation (RAG)**. A language model on its own hasn't read your files and may guess. Here it is given the right passages first and told to answer only from them.
+
+## 👀 See it work
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.png">
+  <img src="docs/images/app-light.png" width="100%" alt="The app answering a question about a returns policy, then a follow-up question, with numbered citations">
+</picture>
+</p>
+
+Open **Sources** under an answer to read the passages behind it. This one came from a scanned page, read with OCR:
+
+<img src="docs/images/sources.png" width="100%" alt="An answer with its sources open, showing the cited passage and the file it came from">
 
 ## Features
 
